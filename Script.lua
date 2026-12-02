@@ -5,7 +5,7 @@
 -- SCROLLABLE MAIN INTERFACE
 -- RELOADANIMATION INTEGRATED
 -- ORIGINAL SPEED SYSTEM
--- AIR BACKWARD SPEED GLITCH
+-- AIR BACKWARD + SIDEWAYS SPEED GLITCH
 -- OLD SHIFTLOCK INTEGRATED
 -- UNIFORM BEAM COLOR SYSTEM
 -- CUSTOMBEAM SCRIPTS DISABLED FOR ALL COLORS
@@ -1374,7 +1374,7 @@ local function ToggleKeybind()
 end
 
 --==================================================
--- AIR BACKWARD SPEED GLITCH
+-- AIR BACKWARD + SIDEWAYS SPEED GLITCH
 --==================================================
 
 local function UpdateBackwardGlitchButton()
@@ -1489,13 +1489,13 @@ local function SetupBackwardGlitch(character)
 
         BackwardWasAirborne = true
 
-        local movingBackward =
-            BackwardHumanoid.MoveDirection:Dot(
-                BackwardRootPart.CFrame.LookVector
-            ) < -0.1
+        local moveDir = BackwardHumanoid.MoveDirection
+        local movingBackwardOrSideways =
+            (moveDir:Dot(BackwardRootPart.CFrame.LookVector) < -0.1)
+            or (math.abs(moveDir:Dot(BackwardRootPart.CFrame.RightVector)) > 0.1)
 
         if airborne
-            and movingBackward
+            and movingBackwardOrSideways
             and cameraChange >= CAMERA_THRESHOLD
             and not BackwardUsedThisJump then
 
