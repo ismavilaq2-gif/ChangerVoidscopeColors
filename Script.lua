@@ -2,6 +2,7 @@
 -- VOIDSCOPE CHANGER 2.6
 -- RED + BLUE + WHITE + AQUAMARINE + NEW COLORS
 -- WHITE PLASTIC GUN 2.2 (0.5 TRANSPARENCY + RESTORE)
+-- ANTIFLING INTEGRATED
 -- SCROLLABLE MAIN INTERFACE
 -- RELOADANIMATION INTEGRATED
 -- ORIGINAL SPEED SYSTEM
@@ -212,6 +213,10 @@ local WhitePlasticEnabled = false
 local WhitePlasticLastUpdate = 0
 local WhitePlasticBackups = {}
 local WhitePlasticButton = nil
+
+-- AntiFling settings
+local AntiFlingEnabled = false
+local AntiFlingButton = nil
 
 local actionSound = Instance.new("Sound")
 actionSound.Name = "ReloadAnimationSound"
@@ -861,6 +866,57 @@ RunService.Heartbeat:Connect(function()
     WhitePlasticLastUpdate = os.clock()
 
     updateWhitePlastic()
+
+end)
+
+--==================================================
+-- ANTIFLING SYSTEM
+--==================================================
+
+local function UpdateAntiFlingButton()
+
+    if not AntiFlingButton then
+        return
+    end
+
+    if AntiFlingEnabled then
+        AntiFlingButton.Text = "ANTIFLING: ON"
+        AntiFlingButton.TextColor3 = Color3.fromRGB(0, 255, 0)
+    else
+        AntiFlingButton.Text = "ANTIFLING: OFF"
+        AntiFlingButton.TextColor3 = Color3.fromRGB(255, 0, 0)
+    end
+
+end
+
+local function ToggleAntiFling()
+
+    AntiFlingEnabled = not AntiFlingEnabled
+    UpdateAntiFlingButton()
+
+end
+
+RunService.Heartbeat:Connect(function()
+
+    if not AntiFlingEnabled then
+        return
+    end
+
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+
+        if otherPlayer ~= Player and otherPlayer.Character then
+
+            for _, part in ipairs(otherPlayer.Character:GetDescendants()) do
+
+                if part:IsA("BasePart") and part.CanCollide then
+                    part.CanCollide = false
+                end
+
+            end
+
+        end
+
+    end
 
 end)
 
@@ -1646,7 +1702,7 @@ MainScroll.Size = UDim2.new(1, 0, 1, -42)
 MainScroll.Position = UDim2.fromOffset(0, 42)
 MainScroll.BackgroundTransparency = 1
 MainScroll.BorderSizePixel = 0
-MainScroll.CanvasSize = UDim2.new(0, 0, 0, 990)
+MainScroll.CanvasSize = UDim2.new(0, 0, 0, 1045)
 MainScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 MainScroll.ScrollBarThickness = 5
 MainScroll.ScrollBarImageColor3 = Color3.fromRGB(180, 180, 180)
@@ -1656,7 +1712,7 @@ MainScroll.Parent = Main
 
 local Content = Instance.new("Frame")
 Content.Name = "Content"
-Content.Size = UDim2.new(1, 0, 0, 990)
+Content.Size = UDim2.new(1, 0, 0, 1045)
 Content.BackgroundTransparency = 1
 Content.Parent = MainScroll
 
@@ -1731,7 +1787,8 @@ local BackwardGlitchButtonY = 790
 local BackwardSpeedRowY = 840
 local BackwardSliderY = 890
 local WhitePlasticButtonY = 930
-local BASE_CANVAS_HEIGHT = 990
+local AntiFlingButtonY = 980
+local BASE_CANVAS_HEIGHT = 1045
 
 local function UpdateScopeSelector(isOpen)
     local arrow = isOpen and "  ▲" or "  ▼"
@@ -1817,6 +1874,10 @@ local function RefreshMenuLayout()
 
     if WhitePlasticButton then
         WhitePlasticButton.Position = UDim2.fromOffset(18, WhitePlasticButtonY + shift)
+    end
+
+    if AntiFlingButton then
+        AntiFlingButton.Position = UDim2.fromOffset(18, AntiFlingButtonY + shift)
     end
 
     local totalHeight = BASE_CANVAS_HEIGHT + shift
@@ -2647,6 +2708,24 @@ WhitePlasticButton.TextColor3 = Color3.fromRGB(255, 0, 0)
 UpdateWhitePlasticButton()
 
 --==================================================
+-- ANTIFLING BUTTON
+--==================================================
+
+AntiFlingButton = CreateButton(
+    "AntiFlingButton",
+    "ANTIFLING: OFF",
+    AntiFlingButtonY,
+    function()
+        ToggleAntiFling()
+    end
+)
+
+AntiFlingButton.TextSize = 11
+AntiFlingButton.TextColor3 = Color3.fromRGB(255, 0, 0)
+
+UpdateAntiFlingButton()
+
+--==================================================
 -- UPDATE MAIN CANVAS
 --==================================================
 
@@ -2697,6 +2776,9 @@ Minimize.Activated:Connect(function()
 end)
 
 Close.Activated:Connect(function()
+
+    AntiFlingEnabled = false
+    UpdateAntiFlingButton()
 
     WhitePlasticEnabled = false
     restoreAllWhitePlastic()
