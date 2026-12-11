@@ -2,14 +2,14 @@
 -- VOIDSCOPE CHANGER 2.6
 -- RED + BLUE + WHITE + AQUAMARINE + NEW COLORS
 -- WHITE PLASTIC GUN 2.2 (0.5 TRANSPARENCY + RESTORE)
--- ANTIFLING INTEGRATED
+-- ANTIFLING INTEGRATED (STEPPED + VELOCITY CLAMP)
 -- SCROLLABLE MAIN INTERFACE
 -- RELOADANIMATION INTEGRATED
 -- ORIGINAL SPEED SYSTEM
 -- AIR BACKWARD + SIDEWAYS SPEED GLITCH
 -- OLD SHIFTLOCK INTEGRATED
 -- UNIFORM BEAM COLOR SYSTEM
--- CUSTOMBEAM SCRIPTS DISABLED FOR ALL COLORS
+-- CUSTOMBEAM SCRIPTS DISABLED EXCEPT MATRIXSCOPE
 -- SCOPE SELECTOR (VOIDSCOPE / MATRIXSCOPE)
 --==================================================
 
@@ -217,6 +217,9 @@ local WhitePlasticButton = nil
 -- AntiFling settings
 local AntiFlingEnabled = false
 local AntiFlingButton = nil
+local AntiFlingConnection = nil
+local MAX_SAFE_LINEAR_SPEED = 130
+local MAX_SAFE_ANGULAR_SPEED = 25
 
 local actionSound = Instance.new("Sound")
 actionSound.Name = "ReloadAnimationSound"
@@ -433,8 +436,16 @@ local function SaveOriginal(object)
 end
 
 --==================================================
--- DISABLE ALL CUSTOMBEAM SCRIPTS
+-- DISABLE ALL CUSTOMBEAM SCRIPTS (EXCEPT MATRIXSCOPE)
 --==================================================
+
+local function ShouldDisableBeamScripts()
+
+    return AppliedDesign
+        and AppliedDesign.DisableBeamScript
+        and SelectedScope ~= "MATRIXSCOPE"
+
+end
 
 local function DisableBeamScripts(object, state)
 
@@ -484,7 +495,7 @@ local function ApplyObject(object)
 
     CaptureBeamState(object, state)
 
-    if AppliedDesign.DisableBeamScript then
+    if ShouldDisableBeamScripts() then
         DisableBeamScripts(object, state)
     end
 
@@ -870,8 +881,38 @@ RunService.Heartbeat:Connect(function()
 end)
 
 --==================================================
--- ANTIFLING SYSTEM
+-- ANTIFLING SYSTEM (STEPPED + VELOCITY CLAMP)
 --==================================================
+
+local function RestoreOtherPlayersCollision()
+
+    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+
+        if otherPlayer ~= Player and otherPlayer.Character then
+
+            for _, part in ipairs(otherPlayer.Character:GetDescendants()) do
+
+                if part:IsA("BasePart") then
+
+                    if part.Name == "Head"
+                        or part.Name == "Torso"
+                        or part.Name == "UpperTorso"
+                        or part.Name == "LowerTorso"
+                        or part.Name == "HumanoidRootPart" then
+
+                        part.CanCollide = true
+
+                    end
+
+                end
+
+            end
+
+        end
+
+    end
+
+end
 
 local function UpdateAntiFlingButton()
 
@@ -889,36 +930,112 @@ local function UpdateAntiFlingButton()
 
 end
 
-local function ToggleAntiFling()
+local function StartAntiFling()
 
-    AntiFlingEnabled = not AntiFlingEnabled
-    UpdateAntiFlingButton()
-
-end
-
-RunService.Heartbeat:Connect(function()
-
-    if not AntiFlingEnabled then
-        return
+    if AntiFlingConnection then
+        AntiFlingConnection:Disconnect()
+        AntiFlingConnection = nil
     end
 
-    for _, otherPlayer in ipairs(Players:GetPlayers()) do
+    AntiFlingConnection = RunService.Stepped:Connect(function()
 
-        if otherPlayer ~= Player and otherPlayer.Character then
+        if not AntiFlingEnabled then
+            return
+        end
 
-            for _, part in ipairs(otherPlayer.Character:GetDescendants()) do
+        -- 1. Desactivar colisiones de todos los demas jugadores antes de la fisica
+        for _, otherPlayer in ipairs(Players:GetPlayers()) do
 
-                if part:IsA("BasePart") and part.CanCollide then
-                    part.CanCollide = false
+            if otherPlayer ~= Player and otherPlayer.Character then
+
+                for _, part in ipairs(otherPlayer.Character:GetDescendants()) do
+
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                    end
+
                 end
 
             end
 
         end
 
+        -- 2. Proteger al jugador local contra impulsos extremos o estados de fling
+        local myChar = Player.Character
+        if myChar then
+
+            local humanoid = myChar:FindFirstChildOfClass("Humanoid")
+            if humanoid then
+
+                if humanoid.PlatformStand then
+                    humanoid.PlatformStand = false
+                end
+
+                local state = humanoid:GetState()
+                if state == Enum.HumanoidStateType.Ragdoll
+                    or state == Enum.HumanoidStateType.FallingDown
+                    or state == Enum.HumanoidStateType.Physics then
+
+                    humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
+
+                end
+
+            end
+
+            local activeSpeedLimit = MAX_SAFE_LINEAR_SPEED
+            if SpeedEnabled then
+                activeSpeedLimit = math.max(activeSpeedLimit, AirSpeed + 50)
+            end
+            if BackwardGlitchEnabled then
+                activeSpeedLimit = math.max(activeSpeedLimit, BackwardGlitchSpeed + 50)
+            end
+
+            for _, part in ipairs(myChar:GetDescendants()) do
+
+                if part:IsA("BasePart") then
+
+                    local linVel = part.AssemblyLinearVelocity
+                    local angVel = part.AssemblyAngularVelocity
+
+                    if linVel.Magnitude > activeSpeedLimit or angVel.Magnitude > MAX_SAFE_ANGULAR_SPEED then
+                        part.AssemblyLinearVelocity = Vector3.zero
+                        part.AssemblyAngularVelocity = Vector3.zero
+                    end
+
+                end
+
+            end
+
+        end
+
+    end)
+
+end
+
+local function StopAntiFling()
+
+    if AntiFlingConnection then
+        AntiFlingConnection:Disconnect()
+        AntiFlingConnection = nil
     end
 
-end)
+    RestoreOtherPlayersCollision()
+
+end
+
+local function ToggleAntiFling()
+
+    AntiFlingEnabled = not AntiFlingEnabled
+
+    if AntiFlingEnabled then
+        StartAntiFling()
+    else
+        StopAntiFling()
+    end
+
+    UpdateAntiFlingButton()
+
+end
 
 --==================================================
 -- CONTINUOUS BEAM MONITORING
@@ -957,7 +1074,7 @@ local function MonitorVoidscope(tool)
 
                         CaptureBeamState(handle, state)
 
-                        if AppliedDesign.DisableBeamScript then
+                        if ShouldDisableBeamScripts() then
                             DisableBeamScripts(handle, state)
                         end
 
@@ -2778,6 +2895,7 @@ end)
 Close.Activated:Connect(function()
 
     AntiFlingEnabled = false
+    StopAntiFling()
     UpdateAntiFlingButton()
 
     WhitePlasticEnabled = false
