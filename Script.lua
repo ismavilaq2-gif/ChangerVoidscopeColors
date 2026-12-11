@@ -688,23 +688,24 @@ local function RunCBSScriptLogic(targetColor)
 
     end
 
+    local chosenColor = targetColor
     local t1 = {
-        targetColor,
+        chosenColor,
         Color3.new(0, 0, 0)
     }
     local n1 = 1
     local v1 = t1[1]
     local v2 = t1[2]
 
-    local function TimeLerp(p1, p2, p3)
+    function TimeLerp(p1, p2, p3)
         return p1 + (p2 - p1) * math.min(p3 / 1, 1)
     end
 
-    local function GetColorDistance(p4)
+    function GetColorDistance(p4)
         local v5 = p4.R - v2.R
         local v6 = p4.G - v2.G
         local v7 = p4.B - v2.B
-        return math.sqrt(v5 * v5 + v6 * v6 + v7 * v7)
+        return (math.sqrt(v5 * v5 + v6 * v6 + v7 * v7))
     end
 
     local v9 = os.clock() - 1
@@ -721,7 +722,7 @@ local function RunCBSScriptLogic(targetColor)
             return
         end
 
-        local activeColor = (SelectedDesign and SelectedDesign.Color) or (AppliedDesign and AppliedDesign.Color) or targetColor
+        local activeColor = (SelectedDesign and SelectedDesign.Color) or (AppliedDesign and AppliedDesign.Color) or chosenColor
         if not activeColor then
             StopCBSBeamLoop()
             return
@@ -729,11 +730,10 @@ local function RunCBSScriptLogic(targetColor)
 
         if t1[1] ~= activeColor then
             t1[1] = activeColor
-            if n1 == 1 then
-                v2 = activeColor
-            else
-                v1 = activeColor
-            end
+            v1 = t1[1]
+            v2 = t1[2]
+            n1 = 1
+            v9 = os.clock() - 1
         end
 
         local v10 = os.clock() - v9
@@ -755,11 +755,7 @@ local function RunCBSScriptLogic(targetColor)
             v9 = os.clock() - 1
         end
 
-        local seq = ColorSequence.new(Color3.fromRGB(
-            math.clamp(math.floor(t2.R * 255 + 0.5), 0, 255),
-            math.clamp(math.floor(t2.G * 255 + 0.5), 0, 255),
-            math.clamp(math.floor(t2.B * 255 + 0.5), 0, 255)
-        ))
+        local seq = ColorSequence.new(Color3.fromRGB(t2.R, t2.G, t2.B))
 
         local character = Player.Character
         local backpack = Player:FindFirstChildOfClass("Backpack")
