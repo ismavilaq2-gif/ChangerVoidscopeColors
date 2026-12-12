@@ -8,7 +8,6 @@
 -- ORIGINAL SPEED SYSTEM
 -- AIR BACKWARD + SIDEWAYS SPEED GLITCH
 -- OLD SHIFTLOCK INTEGRATED
--- CUSTOMBEAM SYSTEM (CBS DROPDOWN + DYNAMIC COLOR SCRIPT)
 -- CUSTOMBEAM SCRIPTS DISABLED EXCEPT MATRIXSCOPE
 -- SCOPE SELECTOR (VOIDSCOPE / MATRIXSCOPE)
 --==================================================
@@ -234,21 +233,6 @@ local AntiFlingButton = nil
 local AntiFlingConnection = nil
 local MAX_SAFE_LINEAR_SPEED = 130
 local MAX_SAFE_ANGULAR_SPEED = 25
-
--- CustomBeam System (CBS) settings
-local CBS_SCOPES = {
-    VOIDSCOPE = {
-        Name = "VOIDSCOPE",
-        MenuColor = Color3.fromRGB(130, 130, 130)
-    },
-    MATRIXSCOPE = {
-        Name = "MATRIXSCOPE",
-        MenuColor = Color3.fromRGB(0, 200, 90)
-    }
-}
-
-local SelectedCBSMode = "MATRIXSCOPE"
-local CBSBeamConnection = nil
 
 local actionSound = Instance.new("Sound")
 actionSound.Name = "ReloadAnimationSound"
@@ -528,9 +512,7 @@ local function ApplyObject(object)
         DisableBeamScripts(object, state)
     end
 
-    local cbsCustomRunning = (CBSBeamConnection ~= nil and SelectedCBSMode == "VOIDSCOPE" and SelectedScope == "VOIDSCOPE")
-
-    if not AppliedDesign.PreserveBeamColor and not cbsCustomRunning then
+    if not AppliedDesign.PreserveBeamColor then
 
         local beamColor = AppliedDesign.BeamColor or AppliedDesign.Color
         local beams = GetBeams(object)
@@ -603,221 +585,6 @@ local function ApplyDisplays()
     end
 
     return count
-end
-
---==================================================
--- CUSTOMBEAM SYSTEM (CBS LOGIC)
---==================================================
-
-local function HasDetectedTarget()
-
-    local character = Player.Character
-    local backpack = Player:FindFirstChildOfClass("Backpack")
-
-    if character then
-        for _, object in ipairs(character:GetChildren()) do
-            if VerifyGun(object) then
-                return true
-            end
-        end
-    end
-
-    if backpack then
-        for _, object in ipairs(backpack:GetChildren()) do
-            if VerifyGun(object) then
-                return true
-            end
-        end
-    end
-
-    local displays = GetVerifiedDisplays()
-    return #displays > 0
-
-end
-
-local function StopCBSBeamLoop()
-
-    if CBSBeamConnection then
-        CBSBeamConnection:Disconnect()
-        CBSBeamConnection = nil
-    end
-
-end
-
-local function RunCBSScriptLogic(targetColor)
-
-    StopCBSBeamLoop()
-
-    if not targetColor or not HasDetectedTarget() then
-        return
-    end
-
-    if SelectedScope == "VOIDSCOPE" then
-
-        local character = Player.Character
-        local backpack = Player:FindFirstChildOfClass("Backpack")
-
-        if character then
-            for _, obj in ipairs(character:GetChildren()) do
-                if VerifyGun(obj) then
-                    local handle = obj:FindFirstChild("Handle")
-                    if handle then
-                        SaveOriginal(handle)
-                        DisableBeamScripts(handle, OriginalStates[handle])
-                    end
-                end
-            end
-        end
-
-        if backpack then
-            for _, obj in ipairs(backpack:GetChildren()) do
-                if VerifyGun(obj) then
-                    local handle = obj:FindFirstChild("Handle")
-                    if handle then
-                        SaveOriginal(handle)
-                        DisableBeamScripts(handle, OriginalStates[handle])
-                    end
-                end
-            end
-        end
-
-        for _, display in ipairs(GetVerifiedDisplays()) do
-            SaveOriginal(display)
-            DisableBeamScripts(display, OriginalStates[display])
-        end
-
-    end
-
-    local chosenColor = targetColor
-    local t1 = {
-        chosenColor,
-        Color3.new(0, 0, 0)
-    }
-    local n1 = 1
-    local v1 = t1[1]
-    local v2 = t1[2]
-
-    function TimeLerp(p1, p2, p3)
-        return p1 + (p2 - p1) * math.min(p3 / 1, 1)
-    end
-
-    function GetColorDistance(p4)
-        local v5 = p4.R - v2.R
-        local v6 = p4.G - v2.G
-        local v7 = p4.B - v2.B
-        return (math.sqrt(v5 * v5 + v6 * v6 + v7 * v7))
-    end
-
-    local v9 = os.clock() - 1
-
-    CBSBeamConnection = RunService.PostSimulation:Connect(function(_)
-
-        if SelectedCBSMode ~= "VOIDSCOPE" or SelectedScope ~= "VOIDSCOPE" then
-            StopCBSBeamLoop()
-            return
-        end
-
-        if not HasDetectedTarget() then
-            StopCBSBeamLoop()
-            return
-        end
-
-        local activeColor = (SelectedDesign and SelectedDesign.Color) or (AppliedDesign and AppliedDesign.Color) or chosenColor
-        if not activeColor then
-            StopCBSBeamLoop()
-            return
-        end
-
-        if t1[1] ~= activeColor then
-            t1[1] = activeColor
-            v1 = t1[1]
-            v2 = t1[2]
-            n1 = 1
-            v9 = os.clock() - 1
-        end
-
-        local v10 = os.clock() - v9
-        local t2 = {
-            R = TimeLerp(v1.R, v2.R, v10),
-            G = TimeLerp(v1.G, v2.G, v10),
-            B = TimeLerp(v1.B, v2.B, v10, 1)
-        }
-
-        if GetColorDistance(t2) <= 1 then
-            n1 += 1
-
-            if not t1[n1] then
-                n1 = 1
-            end
-
-            v1 = v2
-            v2 = t1[n1]
-            v9 = os.clock() - 1
-        end
-
-        local seq = ColorSequence.new(Color3.fromRGB(t2.R, t2.G, t2.B))
-
-        local character = Player.Character
-        local backpack = Player:FindFirstChildOfClass("Backpack")
-
-        if character then
-            for _, obj in ipairs(character:GetChildren()) do
-                if VerifyGun(obj) then
-                    for _, beam in ipairs(GetBeams(obj)) do
-                        if beam.Parent then
-                            beam.Color = seq
-                        end
-                    end
-                end
-            end
-        end
-
-        if backpack then
-            for _, obj in ipairs(backpack:GetChildren()) do
-                if VerifyGun(obj) then
-                    for _, beam in ipairs(GetBeams(obj)) do
-                        if beam.Parent then
-                            beam.Color = seq
-                        end
-                    end
-                end
-            end
-        end
-
-        for _, display in ipairs(GetVerifiedDisplays()) do
-            for _, beam in ipairs(GetBeams(display)) do
-                if beam.Parent then
-                    beam.Color = seq
-                end
-            end
-        end
-
-    end)
-
-end
-
-local function ApplyCBSSelection()
-
-    if SelectedCBSMode == "MATRIXSCOPE" then
-        StopCBSBeamLoop()
-        return
-    end
-
-    if SelectedScope == "MATRIXSCOPE" then
-        StopCBSBeamLoop()
-        return
-    end
-
-    if SelectedScope == "VOIDSCOPE" then
-        local chosenColor = (SelectedDesign and SelectedDesign.Color) or (AppliedDesign and AppliedDesign.Color)
-        if not HasDetectedTarget() or not chosenColor then
-            StopCBSBeamLoop()
-            return
-        end
-
-        RunCBSScriptLogic(chosenColor)
-    end
-
 end
 
 --==================================================
@@ -1319,9 +1086,7 @@ local function MonitorVoidscope(tool)
                             DisableBeamScripts(handle, state)
                         end
 
-                        local cbsCustomRunning = (CBSBeamConnection ~= nil and SelectedCBSMode == "VOIDSCOPE" and SelectedScope == "VOIDSCOPE")
-
-                        if not AppliedDesign.PreserveBeamColor and not cbsCustomRunning then
+                        if not AppliedDesign.PreserveBeamColor then
 
                             local beamColor = AppliedDesign.BeamColor or AppliedDesign.Color
                             local beams = GetBeams(handle)
@@ -1435,8 +1200,6 @@ local function ApplyDesign()
 
     local count = ApplyDisplays()
 
-    ApplyCBSSelection()
-
     return true, count, "SUCCESS"
 end
 
@@ -1445,8 +1208,6 @@ end
 --==================================================
 
 local function RestoreOriginal()
-
-    StopCBSBeamLoop()
 
     DesignEnabled = false
     AppliedDesign = nil
@@ -1583,8 +1344,6 @@ local function DetectScope()
     local displays = GetVerifiedDisplays()
     displayCount = #displays
 
-    ApplyCBSSelection()
-
     return foundGun, displayCount
 end
 
@@ -1629,8 +1388,6 @@ local function SetActiveScope(scopeName)
         ApplyDisplays()
     end
 
-    ApplyCBSSelection()
-
 end
 
 --==================================================
@@ -1653,8 +1410,6 @@ local function ConnectTool(tool)
         ApplyGun(tool)
         MonitorVoidscope(tool)
     end
-
-    ApplyCBSSelection()
 
 end
 
@@ -2072,7 +1827,7 @@ MainScroll.Size = UDim2.new(1, 0, 1, -42)
 MainScroll.Position = UDim2.fromOffset(0, 42)
 MainScroll.BackgroundTransparency = 1
 MainScroll.BorderSizePixel = 0
-MainScroll.CanvasSize = UDim2.new(0, 0, 0, 1125)
+MainScroll.CanvasSize = UDim2.new(0, 0, 0, 1045)
 MainScroll.ScrollingDirection = Enum.ScrollingDirection.Y
 MainScroll.ScrollBarThickness = 5
 MainScroll.ScrollBarImageColor3 = Color3.fromRGB(180, 180, 180)
@@ -2082,7 +1837,7 @@ MainScroll.Parent = Main
 
 local Content = Instance.new("Frame")
 Content.Name = "Content"
-Content.Size = UDim2.new(1, 0, 0, 1125)
+Content.Size = UDim2.new(1, 0, 0, 1045)
 Content.BackgroundTransparency = 1
 Content.Parent = MainScroll
 
@@ -2131,44 +1886,34 @@ local RestoreButton
 local ReloadAnimationButton
 
 --==================================================
--- DETECT BUTTON + SCOPE DROPDOWN + CBS DROPDOWN
+-- DETECT BUTTON + SCOPE DROPDOWN
 --==================================================
 
 local SCOPE_MENU_OPEN_HEIGHT = 80
 local SCOPE_SHIFT_Y = SCOPE_MENU_OPEN_HEIGHT + 8
 
-local CBS_MENU_OPEN_HEIGHT = 80
-local CBS_SHIFT_Y = CBS_MENU_OPEN_HEIGHT + 8
-
 local ScopeDropdownButton = Instance.new("TextButton")
 local ScopeSelectorText = Instance.new("TextLabel")
 local ScopeDropdownMenu = Instance.new("ScrollingFrame")
-
-local CBSDropdownButton = Instance.new("TextButton")
-local CBSSelectorText = Instance.new("TextLabel")
-local CBSDropdownMenu = Instance.new("ScrollingFrame")
 
 local ApplyButtonY = 195
 local RestoreButtonY = 245
 local ColorDropdownY = 300
 local ColorMenuY = 345
-local CBSTitleY = 465
-local CBSDropdownY = 492
-local CBSMenuY = 537
-local ReloadButtonY = 545
-local SpeedTitleY = 595
-local KeyInputY = 620
-local AirSpeedY = 660
-local KeybindButtonY = 698
-local SpeedToggleButtonY = 745
-local OldShiftlockButtonY = 792
-local BackwardTitleY = 840
-local BackwardGlitchButtonY = 870
-local BackwardSpeedRowY = 920
-local BackwardSliderY = 970
-local WhitePlasticButtonY = 1010
-local AntiFlingButtonY = 1060
-local BASE_CANVAS_HEIGHT = 1125
+local ReloadButtonY = 465
+local SpeedTitleY = 515
+local KeyInputY = 540
+local AirSpeedY = 580
+local KeybindButtonY = 618
+local SpeedToggleButtonY = 665
+local OldShiftlockButtonY = 712
+local BackwardTitleY = 760
+local BackwardGlitchButtonY = 790
+local BackwardSpeedRowY = 840
+local BackwardSliderY = 890
+local WhitePlasticButtonY = 930
+local AntiFlingButtonY = 980
+local BASE_CANVAS_HEIGHT = 1045
 
 local function UpdateScopeSelector(isOpen)
     local arrow = isOpen and "  ▲" or "  ▼"
@@ -2177,19 +1922,9 @@ local function UpdateScopeSelector(isOpen)
     ScopeSelectorText.Text = "SCOPE: " .. SelectedScope .. arrow
 end
 
-local function UpdateCBSSelector(isOpen)
-    local arrow = isOpen and "  ▲" or "  ▼"
-    local scopeData = CBS_SCOPES[SelectedCBSMode]
-    CBSDropdownButton.BackgroundColor3 = scopeData and scopeData.MenuColor or Color3.fromRGB(130, 130, 130)
-    CBSSelectorText.Text = "CBS: " .. SelectedCBSMode .. arrow
-end
-
 local function RefreshMenuLayout()
     local scopeOpen = ScopeDropdownMenu.Visible
-    local cbsOpen = CBSDropdownMenu.Visible
-
     local shiftAfterScope = scopeOpen and SCOPE_SHIFT_Y or 0
-    local shiftAfterCBS = shiftAfterScope + (cbsOpen and CBS_SHIFT_Y or 0)
 
     ApplyButton.Position = UDim2.fromOffset(18, ApplyButtonY + shiftAfterScope)
     RestoreButton.Position = UDim2.fromOffset(18, RestoreButtonY + shiftAfterScope)
@@ -2203,81 +1938,74 @@ local function RefreshMenuLayout()
         colorMenu.Position = UDim2.fromOffset(18, ColorMenuY + shiftAfterScope)
     end
 
-    local cbsTitle = Content:FindFirstChild("CBSSystemTitle")
-    if cbsTitle then
-        cbsTitle.Position = UDim2.fromOffset(18, CBSTitleY + shiftAfterScope)
-    end
-    CBSDropdownButton.Position = UDim2.fromOffset(18, CBSDropdownY + shiftAfterScope)
-    CBSDropdownMenu.Position = UDim2.fromOffset(18, CBSMenuY + shiftAfterScope)
-
     if ReloadAnimationButton then
-        ReloadAnimationButton.Position = UDim2.fromOffset(18, ReloadButtonY + shiftAfterCBS)
+        ReloadAnimationButton.Position = UDim2.fromOffset(18, ReloadButtonY + shiftAfterScope)
     end
 
     local speedTitle = Content:FindFirstChild("SpeedSettingsTitle")
     if speedTitle then
-        speedTitle.Position = UDim2.fromOffset(18, SpeedTitleY + shiftAfterCBS)
+        speedTitle.Position = UDim2.fromOffset(18, SpeedTitleY + shiftAfterScope)
     end
 
     local speedKeyLabel = Content:FindFirstChild("SpeedKeyLabel")
     local speedKeyInput = Content:FindFirstChild("SpeedKeyInput")
     if speedKeyLabel then
-        speedKeyLabel.Position = UDim2.fromOffset(18, KeyInputY + shiftAfterCBS)
+        speedKeyLabel.Position = UDim2.fromOffset(18, KeyInputY + shiftAfterScope)
     end
     if speedKeyInput then
-        speedKeyInput.Position = UDim2.fromOffset(160, KeyInputY + shiftAfterCBS)
+        speedKeyInput.Position = UDim2.fromOffset(160, KeyInputY + shiftAfterScope)
     end
 
     local airSpeedLabel = Content:FindFirstChild("AirSpeedLabel")
     local airSpeedInput = Content:FindFirstChild("AirSpeedInput")
     if airSpeedLabel then
-        airSpeedLabel.Position = UDim2.fromOffset(18, AirSpeedY + shiftAfterCBS)
+        airSpeedLabel.Position = UDim2.fromOffset(18, AirSpeedY + shiftAfterScope)
     end
     if airSpeedInput then
-        airSpeedInput.Position = UDim2.fromOffset(160, AirSpeedY + shiftAfterCBS)
+        airSpeedInput.Position = UDim2.fromOffset(160, AirSpeedY + shiftAfterScope)
     end
 
     if KeybindButton then
-        KeybindButton.Position = UDim2.fromOffset(18, KeybindButtonY + shiftAfterCBS)
+        KeybindButton.Position = UDim2.fromOffset(18, KeybindButtonY + shiftAfterScope)
     end
     if SpeedToggleButton then
-        SpeedToggleButton.Position = UDim2.fromOffset(18, SpeedToggleButtonY + shiftAfterCBS)
+        SpeedToggleButton.Position = UDim2.fromOffset(18, SpeedToggleButtonY + shiftAfterScope)
     end
     if OldShiftlockButton then
-        OldShiftlockButton.Position = UDim2.fromOffset(18, OldShiftlockButtonY + shiftAfterCBS)
+        OldShiftlockButton.Position = UDim2.fromOffset(18, OldShiftlockButtonY + shiftAfterScope)
     end
 
     local backwardTitle = Content:FindFirstChild("AirBackwardTitle")
     if backwardTitle then
-        backwardTitle.Position = UDim2.fromOffset(18, BackwardTitleY + shiftAfterCBS)
+        backwardTitle.Position = UDim2.fromOffset(18, BackwardTitleY + shiftAfterScope)
     end
     if BackwardGlitchButton then
-        BackwardGlitchButton.Position = UDim2.fromOffset(18, BackwardGlitchButtonY + shiftAfterCBS)
+        BackwardGlitchButton.Position = UDim2.fromOffset(18, BackwardGlitchButtonY + shiftAfterScope)
     end
 
     local backwardSpeedLabel = Content:FindFirstChild("BackwardSpeedLabel")
     local backwardSpeedInput = Content:FindFirstChild("BackwardSpeedInput")
     if backwardSpeedLabel then
-        backwardSpeedLabel.Position = UDim2.fromOffset(18, BackwardSpeedRowY + shiftAfterCBS)
+        backwardSpeedLabel.Position = UDim2.fromOffset(18, BackwardSpeedRowY + shiftAfterScope)
     end
     if backwardSpeedInput then
-        backwardSpeedInput.Position = UDim2.fromOffset(160, BackwardSpeedRowY + shiftAfterCBS)
+        backwardSpeedInput.Position = UDim2.fromOffset(160, BackwardSpeedRowY + shiftAfterScope)
     end
 
     local backwardSlider = Content:FindFirstChild("BackwardSpeedSlider")
     if backwardSlider then
-        backwardSlider.Position = UDim2.fromOffset(18, BackwardSliderY + shiftAfterCBS)
+        backwardSlider.Position = UDim2.fromOffset(18, BackwardSliderY + shiftAfterScope)
     end
 
     if WhitePlasticButton then
-        WhitePlasticButton.Position = UDim2.fromOffset(18, WhitePlasticButtonY + shiftAfterCBS)
+        WhitePlasticButton.Position = UDim2.fromOffset(18, WhitePlasticButtonY + shiftAfterScope)
     end
 
     if AntiFlingButton then
-        AntiFlingButton.Position = UDim2.fromOffset(18, AntiFlingButtonY + shiftAfterCBS)
+        AntiFlingButton.Position = UDim2.fromOffset(18, AntiFlingButtonY + shiftAfterScope)
     end
 
-    local totalHeight = BASE_CANVAS_HEIGHT + shiftAfterCBS
+    local totalHeight = BASE_CANVAS_HEIGHT + shiftAfterScope
     Content.Size = UDim2.new(1, 0, 0, totalHeight)
     MainScroll.CanvasSize = UDim2.new(0, 0, 0, totalHeight)
 end
@@ -2618,8 +2346,6 @@ local function SelectColor(colorName)
     UpdateSelector()
     DropdownMenu.Visible = false
 
-    ApplyCBSSelection()
-
 end
 
 local function CreateColorOption(colorName, order)
@@ -2708,133 +2434,6 @@ DropdownButton.Activated:Connect(function()
 
     end
 
-end)
-
---==================================================
--- CUSTOMBEAM SYSTEM (CBS DROPDOWN PANEL)
---==================================================
-
-local CBSTitle = Instance.new("TextLabel")
-CBSTitle.Name = "CBSSystemTitle"
-CBSTitle.Size = UDim2.new(1, -36, 0, 22)
-CBSTitle.Position = UDim2.fromOffset(18, CBSTitleY)
-CBSTitle.BackgroundTransparency = 1
-CBSTitle.Text = "CUSTOMBEAM SYSTEM"
-CBSTitle.TextColor3 = WHITE
-CBSTitle.Font = Enum.Font.GothamBold
-CBSTitle.TextSize = 12
-CBSTitle.TextXAlignment = Enum.TextXAlignment.Left
-CBSTitle.Parent = Content
-
-CBSDropdownButton.Name = "CBSSelector"
-CBSDropdownButton.Size = UDim2.new(1, -36, 0, 42)
-CBSDropdownButton.Position = UDim2.fromOffset(18, CBSDropdownY)
-CBSDropdownButton.BackgroundColor3 = CBS_SCOPES.MATRIXSCOPE.MenuColor
-CBSDropdownButton.BorderSizePixel = 0
-CBSDropdownButton.Text = ""
-CBSDropdownButton.ZIndex = 3
-CBSDropdownButton.Parent = Content
-
-local CBSSelectorCorner = Instance.new("UICorner")
-CBSSelectorCorner.CornerRadius = UDim.new(0, 7)
-CBSSelectorCorner.Parent = CBSDropdownButton
-
-CBSSelectorText.Size = UDim2.new(1, 0, 1, 0)
-CBSSelectorText.BackgroundTransparency = 1
-CBSSelectorText.Text = "CBS: MATRIXSCOPE  ▼"
-CBSSelectorText.TextColor3 = WHITE
-CBSSelectorText.Font = Enum.Font.GothamBold
-CBSSelectorText.TextSize = 12
-CBSSelectorText.ZIndex = 4
-CBSSelectorText.Parent = CBSDropdownButton
-
-CBSDropdownMenu.Name = "CBSOptions"
-CBSDropdownMenu.Size = UDim2.new(1, -36, 0, CBS_MENU_OPEN_HEIGHT)
-CBSDropdownMenu.Position = UDim2.fromOffset(18, CBSMenuY)
-CBSDropdownMenu.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-CBSDropdownMenu.BorderSizePixel = 0
-CBSDropdownMenu.Visible = false
-CBSDropdownMenu.ZIndex = 10
-CBSDropdownMenu.CanvasSize = UDim2.new(0, 0, 0, 0)
-CBSDropdownMenu.ScrollingDirection = Enum.ScrollingDirection.Y
-CBSDropdownMenu.ScrollBarThickness = 5
-CBSDropdownMenu.ScrollBarImageColor3 = WHITE
-CBSDropdownMenu.ScrollBarImageTransparency = 0.2
-CBSDropdownMenu.AutomaticCanvasSize = Enum.AutomaticSize.None
-CBSDropdownMenu.Parent = Content
-
-local CBSMenuCorner = Instance.new("UICorner")
-CBSMenuCorner.CornerRadius = UDim.new(0, 7)
-CBSMenuCorner.Parent = CBSDropdownMenu
-
-local CBSMenuPadding = Instance.new("UIPadding")
-CBSMenuPadding.PaddingTop = UDim.new(0, 4)
-CBSMenuPadding.PaddingBottom = UDim.new(0, 4)
-CBSMenuPadding.PaddingLeft = UDim.new(0, 4)
-CBSMenuPadding.PaddingRight = UDim.new(0, 4)
-CBSMenuPadding.Parent = CBSDropdownMenu
-
-local CBSMenuLayout = Instance.new("UIListLayout")
-CBSMenuLayout.FillDirection = Enum.FillDirection.Vertical
-CBSMenuLayout.SortOrder = Enum.SortOrder.LayoutOrder
-CBSMenuLayout.Padding = UDim.new(0, 4)
-CBSMenuLayout.Parent = CBSDropdownMenu
-
-local function CreateCBSOption(scopeName, order)
-
-    local data = CBS_SCOPES[scopeName]
-    local menuColor = data and data.MenuColor or Color3.fromRGB(130, 130, 130)
-
-    local option = Instance.new("TextButton")
-    option.Name = "CBS_" .. scopeName .. "Option"
-    option.Size = UDim2.new(1, -8, 0, 32)
-    option.LayoutOrder = order
-    option.BackgroundColor3 = menuColor
-    option.BorderSizePixel = 0
-    option.Text = ""
-    option.ZIndex = 11
-    option.Parent = CBSDropdownMenu
-
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 5)
-    corner.Parent = option
-
-    local label = Instance.new("TextLabel")
-    label.Size = UDim2.new(1, -16, 1, 0)
-    label.Position = UDim2.fromOffset(12, 0)
-    label.BackgroundTransparency = 1
-    label.Text = scopeName
-    label.TextColor3 = WHITE
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = 12
-    label.TextXAlignment = Enum.TextXAlignment.Left
-    label.ZIndex = 12
-    label.Parent = option
-
-    option.Activated:Connect(function()
-        SelectedCBSMode = scopeName
-        CBSDropdownMenu.Visible = false
-        UpdateCBSSelector(false)
-        RefreshMenuLayout()
-        ApplyCBSSelection()
-    end)
-
-end
-
-CreateCBSOption("VOIDSCOPE", 1)
-CreateCBSOption("MATRIXSCOPE", 2)
-
-CBSDropdownMenu.CanvasSize = UDim2.new(
-    0,
-    0,
-    0,
-    CBSMenuLayout.AbsoluteContentSize.Y + 8
-)
-
-CBSDropdownButton.Activated:Connect(function()
-    CBSDropdownMenu.Visible = not CBSDropdownMenu.Visible
-    UpdateCBSSelector(CBSDropdownMenu.Visible)
-    RefreshMenuLayout()
 end)
 
 --==================================================
@@ -3304,8 +2903,6 @@ Minimize.Activated:Connect(function()
 end)
 
 Close.Activated:Connect(function()
-
-    StopCBSBeamLoop()
 
     AntiFlingEnabled = false
     StopAntiFling()
