@@ -8,7 +8,7 @@
 -- ORIGINAL SPEED SYSTEM
 -- AIR BACKWARD + SIDEWAYS SPEED GLITCH
 -- OLD SHIFTLOCK INTEGRATED
--- CUSTOMBEAM SCRIPTS DISABLED EXCEPT MATRIXSCOPE
+-- CUSTOMBEAM SCRIPTS DISABLED ON COLOR CHANGE (EXCEPT WHITE PRESERVE BEAM)
 -- SCOPE SELECTOR (VOIDSCOPE / MATRIXSCOPE)
 --==================================================
 
@@ -172,7 +172,7 @@ local COLORS = {
         Texture = "rbxassetid://115264692533866",
         Color = Color3.fromRGB(0, 200, 90),
         BeamColor = Color3.fromRGB(0, 200, 90),
-        DisableBeamScript = false
+        DisableBeamScript = true
     }
 }
 
@@ -449,14 +449,12 @@ local function SaveOriginal(object)
 end
 
 --==================================================
--- DISABLE ALL CUSTOMBEAM SCRIPTS (EXCEPT MATRIXSCOPE)
+-- DISABLE ALL CUSTOMBEAM SCRIPTS
 --==================================================
 
 local function ShouldDisableBeamScripts()
 
-    return AppliedDesign
-        and AppliedDesign.DisableBeamScript
-        and SelectedScope ~= "MATRIXSCOPE"
+    return AppliedDesign ~= nil and AppliedDesign.DisableBeamScript == true
 
 end
 
