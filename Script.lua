@@ -170,8 +170,8 @@ local COLORS = {
 
     MATRIXSCOPE = {
         Texture = "rbxassetid://115264692533866",
-        Color = Color3.fromRGB(0, 200, 90),
-        BeamColor = Color3.fromRGB(0, 200, 90),
+        Color = Color3.fromRGB(0, 255, 0),
+        BeamColor = Color3.fromRGB(0, 255, 0),
         DisableBeamScript = true
     }
 }
